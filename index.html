@@ -310,6 +310,10 @@
         <button class="action" id="showExportBtn">テキスト欄に表示</button>
       </div>
       <div class="status" id="ioStatus"></div>
+      <div class="btn-row" id="undoBar" style="display:none; margin-top:8px;">
+        <button type="button" class="action" id="undoSnapshotBtn">直前の状態に戻す</button>
+        <span class="meta" id="undoMetaText"></span>
+      </div>
     </div>
     <div class="panel">
       <div class="panel-title">JSON取り込み（{people, events} 統合形式 または 人物配列 [...]）</div>
@@ -336,6 +340,7 @@
 <script>
 const STORAGE_KEY = "history_archive_wiki_v1";
 const META_KEY = "history_archive_wiki_meta_v1";
+const UNDO_KEY = "history_archive_wiki_undo_v1";
 
 const DEFAULT_DATA = {
   people: [],
@@ -347,7 +352,6 @@ let lastSavedAt = loadLastSavedAt();
 let activeTab = "timeline";
 let modalHistory = [];
 
-// 読み込んだデータの形を整える（壊れた項目で画面が止まらないように）
 function normalizeData(data) {
   const isObj = x => x !== null && typeof x === "object" && !Array.isArray(x);
   const clean = (item, keys) => {
@@ -380,7 +384,6 @@ function loadState() {
     if (!raw) return structuredClone(DEFAULT_DATA);
     return normalizeData(JSON.parse(raw));
   } catch {
-    // 読めないデータは上書きされる前に別の場所へ退避する
     try {
       if (raw) localStorage.setItem(STORAGE_KEY + "_broken", raw);
     } catch {}
@@ -397,6 +400,41 @@ function loadLastSavedAt() {
   } catch {
     return "";
   }
+}
+
+function loadUndoSnapshot() {
+  try {
+    const raw = localStorage.getItem(UNDO_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.data) return null;
+    return {
+      savedAt: parsed.savedAt || "",
+      reason: parsed.reason || "",
+      data: normalizeData(parsed.data)
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveUndoSnapshot(reason) {
+  try {
+    const snapshot = {
+      savedAt: new Date().toISOString(),
+      reason,
+      data: structuredClone(state)
+    };
+    localStorage.setItem(UNDO_KEY, JSON.stringify(snapshot));
+  } catch {}
+  renderUndoBar();
+}
+
+function clearUndoSnapshot() {
+  try {
+    localStorage.removeItem(UNDO_KEY);
+  } catch {}
+  renderUndoBar();
 }
 
 function formatSavedAt(isoStr) {
@@ -422,6 +460,19 @@ function renderArchiveMeta() {
   if (savedEl) {
     savedEl.textContent = `最終保存: ${formatSavedAt(lastSavedAt)}`;
   }
+}
+
+function renderUndoBar() {
+  const bar = document.getElementById("undoBar");
+  const meta = document.getElementById("undoMetaText");
+  if (!bar || !meta) return;
+  const snap = loadUndoSnapshot();
+  if (!snap) {
+    bar.style.display = "none";
+    return;
+  }
+  bar.style.display = "flex";
+  meta.textContent = `退避: ${formatSavedAt(snap.savedAt)}（${snap.reason} / 人物${snap.data.people.length}・出来事${snap.data.events.length}）`;
 }
 
 function saveState() {
@@ -468,14 +519,12 @@ function namePattern(names) {
 function linkifyPeople(text = "") {
   const pattern = namePattern(state.people.map(p => p.name));
   if (!pattern) return escapeHtml(text);
-  // 分割結果の奇数番目が人物名
   return String(text).split(pattern).map((part, i) => i % 2
     ? `<button type="button" class="wiki-link" data-person-link="${escapeHtml(part)}">${escapeHtml(part)}</button>`
     : escapeHtml(part)
   ).join("");
 }
 
-// 改名したとき、本文中の旧名を置き換える（より長い別の人物名の一部は変えない）
 function renameInTexts(oldName, newName) {
   const pattern = namePattern([...state.people.map(p => p.name), oldName]);
   const swap = text => String(text || "").split(pattern)
@@ -525,9 +574,9 @@ function syncFacetFilters() {
     [...eras].map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("");
   eraSel.value = [...eras].includes(curEra) ? curEra : "";
 }
-
 function render() {
   renderArchiveMeta();
+  renderUndoBar();
   syncFacetFilters();
   const { events, people } = getFilteredData();
 
@@ -591,6 +640,7 @@ function render() {
     });
   });
 }
+
 function openModal(entry, resetHistory) {
   if (resetHistory) modalHistory = [entry];
   else modalHistory.push(entry);
@@ -606,6 +656,7 @@ function removeCurrentEntry() {
     const idx = state.events.indexOf(cur.data);
     const label = cur.data.title || "この出来事";
     if (!confirm(`出来事「${label}」を削除しますか？`)) return;
+    saveUndoSnapshot(`出来事削除: ${label}`);
     if (idx >= 0) state.events.splice(idx, 1);
     else {
       state.events = state.events.filter(
@@ -616,6 +667,7 @@ function removeCurrentEntry() {
     const idx = state.people.indexOf(cur.data);
     const label = cur.data.name || "この人物";
     if (!confirm(`人物「${label}」を削除しますか？`)) return;
+    saveUndoSnapshot(`人物削除: ${label}`);
     if (idx >= 0) state.people.splice(idx, 1);
     else {
       state.people = state.people.filter(p => p.name !== cur.data.name);
@@ -789,6 +841,7 @@ function renderModal() {
     });
   });
 }
+
 function exportJsonString() {
   return JSON.stringify(state, null, 2);
 }
@@ -985,6 +1038,7 @@ document.getElementById("replaceJsonBtn").addEventListener("click", () => {
     const message = `現在の 人物${state.people.length}件・出来事${state.events.length}件 を、` +
       `人物${inc.people.length}件・出来事${inc.events.length}件 に置き換えます。よろしいですか？`;
     if (!confirm(message)) return;
+    saveUndoSnapshot("丸ごと入れ替え前");
     state = inc;
     saveState();
     render();
@@ -996,10 +1050,22 @@ document.getElementById("replaceJsonBtn").addEventListener("click", () => {
 
 document.getElementById("resetSampleBtn").addEventListener("click", () => {
   if (!confirm("現在のデータを空の状態に戻しますか？")) return;
+  saveUndoSnapshot("空に戻す前");
   state = structuredClone(DEFAULT_DATA);
   saveState();
   render();
   setStatus("空の状態に戻しました。");
+});
+
+document.getElementById("undoSnapshotBtn").addEventListener("click", () => {
+  const snap = loadUndoSnapshot();
+  if (!snap) return;
+  if (!confirm(`退避していた状態（${snap.reason}：人物${snap.data.people.length}件・出来事${snap.data.events.length}件）に戻しますか？`)) return;
+  state = snap.data;
+  saveState();
+  clearUndoSnapshot();
+  render();
+  setStatus("直前の状態に戻しました。");
 });
 
 document.getElementById("modalBackBtn").addEventListener("click", () => {
