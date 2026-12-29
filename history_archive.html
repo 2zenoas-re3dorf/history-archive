@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>歴史アーカイブ（Wikipedia方式）</title>
+<style>
+  :root {
+    --bg: #f6f3ec;
+    --surface: #fffdf9;
+    --surface-2: #efeae0;
+    --ink: #22201d;
+    --muted: #666158;
+    --line: #d8d1c5;
+    --accent: #1d4ed8;
+    --accent-soft: #e8eefc;
+    --tag-bg: #e7e1d5;
+    --ok: #15803d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    line-height: 1.65;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(255, 253, 249, 0.96);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 16px;
+  }
+  .header-top {
+    max-width: 960px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  h1 { margin: 0; font-size: 1.15rem; letter-spacing: 0.02em; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tab-btn {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9rem;
+  }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .toolbar {
+    max-width: 960px;
+    margin: 10px auto 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  input[type="search"], select {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+  }
+  input[type="search"] { flex: 1 1 200px; }
+  .meta-bar {
+    max-width: 960px;
+    margin: 8px auto 0;
+    font-size: 0.82rem;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  main { max-width: 960px; margin: 18px auto 64px; padding: 0 16px; }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+  }
+  .panel-title { font-weight: 700; font-size: 0.95rem; margin-bottom: 8px; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button.action {
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    padding: 7px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.88rem;
+  }
+  button.action.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  button.action.danger {
+    border-color: #dc2626;
+    color: #b91c1c;
+    background: #fef2f2;
+  }
+  textarea {
+    width: 100%;
+    min-height: 110px;
+    margin-top: 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.82rem;
+    background: #fff;
+    color: var(--ink);
+  }
+  .status { font-size: 0.85rem; color: var(--ok); margin-top: 6px; min-height: 1.2em; }
+  .century-heading {
+    margin: 24px 0 10px;
+    padding-bottom: 4px;
+    border-bottom: 2px solid var(--line);
+    font-size: 1.05rem;
+    color: var(--muted);
+  }
+  .event-card, .person-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+  }
+  .event-card:hover, .person-card:hover { border-color: var(--accent); }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 0.84rem; color: var(--muted); }
+  .badge { background: var(--tag-bg); color: var(--ink); padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; }
+  .card-title { margin: 4px 0 6px; font-size: 1.05rem; font-weight: 700; }
+  .wiki-link {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: none;
+    border-radius: 4px;
+    padding: 0 4px;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(20, 18, 15, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%;
+    max-width: 640px;
+    max-height: 86vh;
+    overflow-y: auto;
+    background: var(--surface);
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    padding: 20px;
+  }
+  .modal-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .related-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .add-details {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+  }
+  .add-details summary {
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 0.92rem;
+    list-style: none;
+  }
+  .add-form, .edit-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .edit-form { grid-template-columns: 1fr; }
+  .add-form label, .edit-form label { font-size: 0.8rem; color: var(--muted); display: grid; gap: 4px; }
+  .add-form .full { grid-column: 1 / -1; }
+  .add-form input, .add-form textarea, .edit-form input, .edit-form textarea {
+    width: 100%;
+    min-height: 0;
+    margin-top: 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 9px;
+    font: inherit;
+    font-size: 0.88rem;
+    background: #fff;
+    color: var(--ink);
+  }
+  .add-form textarea, .edit-form textarea { min-height: 72px; resize: vertical; }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-top">
+    <h1>歴史アーカイブ（Wikipedia方式）</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="timeline">年表（出来事）</button>
+      <button class="tab-btn" data-tab="people">人物図鑑</button>
+      <button class="tab-btn" data-tab="io">JSON入出力・バックアップ</button>
+    </div>
+  </div>
+  <div class="toolbar">
+    <input id="searchInput" type="search" placeholder="人物・出来事・メモを検索...">
+    <select id="regionFilter"><option value="">すべての地域</option></select>
+    <select id="eraFilter"><option value="">すべての時代</option></select>
+    <datalist id="regionCandidates">
+      <option value="日本">
+      <option value="中国・東アジア">
+      <option value="ヨーロッパ">
+      <option value="中東・イスラーム">
+      <option value="南北アメリカ">
+      <option value="オセアニア">
+    </datalist>
+    <datalist id="eraCandidates">
+      <option value="戦国・安土桃山">
+      <option value="江戸初期">
+      <option value="江戸中期・後期">
+      <option value="幕末・明治">
+      <option value="ルネサンス・宗教改革">
+      <option value="絶対王政・市民革命">
+      <option value="明・清初">
+    </datalist>
+  </div>
+  <div class="meta-bar" id="archiveMetaBar">
+    <span id="countSummary">人物 0件 / 出来事 0件</span>
+    <span id="lastSavedText">最終保存: 未記録</span>
+  </div>
+</header>
+<main>
+  <section id="view-timeline">
+    <details class="add-details" id="addEventDetails">
+      <summary>＋ 新しい出来事を追加</summary>
+      <form class="add-form" id="addEventForm">
+        <label>年（数値）<input type="number" name="year" placeholder="1600" required></label>
+        <label>タイトル<input type="text" name="title" placeholder="関ヶ原の戦い" required></label>
+        <label>地域<input type="text" name="region" list="regionCandidates" placeholder="日本"></label>
+        <label>時代<input type="text" name="era" list="eraCandidates" placeholder="戦国・安土桃山"></label>
+        <label class="full">要約（人物名を入れると自動リンク）<textarea name="summary" placeholder="石田三成率いる西軍と..."></textarea></label>
+        <label class="full">メモ<textarea name="memo" placeholder="補足や出典メモ"></textarea></label>
+        <div class="btn-row full">
+          <button type="submit" class="action primary">出来事を追加</button>
+          <span class="status" id="addEventStatus" style="margin-top:0;"></span>
+        </div>
+      </form>
+    </details>
+    <div id="timelineList"></div>
+  </section>
+  <section id="view-people" style="display:none;">
+    <details class="add-details" id="addPersonDetails">
+      <summary>＋ 新しい人物を追加</summary>
+      <form class="add-form" id="addPersonForm">
+        <label>名前<input type="text" name="name" placeholder="徳川家康" required></label>
+        <label>生没年<input type="text" name="years" placeholder="1543-1616"></label>
+        <label>地域<input type="text" name="region" list="regionCandidates" placeholder="日本"></label>
+        <label>時代<input type="text" name="era" list="eraCandidates" placeholder="戦国・安土桃山"></label>
+        <label class="full">実績・要約<textarea name="achievement" placeholder="江戸幕府初代将軍..."></textarea></label>
+        <label class="full">メモ<textarea name="memo" placeholder="補足メモ"></textarea></label>
+        <div class="btn-row full">
+          <button type="submit" class="action primary">人物を追加</button>
+          <span class="status" id="addPersonStatus" style="margin-top:0;"></span>
+        </div>
+      </form>
+    </details>
+    <div id="peopleList"></div>
+  </section>
+  <section id="view-io" style="display:none;">
+    <div class="panel">
+      <div class="panel-title">バックアップ・ファイル読み込み</div>
+      <div class="btn-row">
+        <button class="action primary" id="downloadJsonBtn">JSONファイルで保存</button>
+        <button class="action" id="importFileBtn">JSONファイルを読み込む</button>
+        <input type="file" id="importFileInput" accept=".json,application/json" style="display:none;">
+        <button class="action" id="copyJsonBtn">一括コピー</button>
+        <button class="action" id="showExportBtn">テキスト欄に表示</button>
+      </div>
+      <div class="status" id="ioStatus"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">JSON取り込み（{people, events} 統合形式 または 人物配列 [...]）</div>
+      <div class="btn-row">
+        <button class="action primary" id="mergeJsonBtn">既存データに追加</button>
+        <button class="action" id="replaceJsonBtn">丸ごと入れ替え</button>
+        <button class="action" id="clearJsonBtn">入力欄をクリア</button>
+        <button class="action" id="resetSampleBtn">空の状態に戻す</button>
+      </div>
+      <textarea id="jsonBox" placeholder='ここにJSONを貼り付け、または書き出し結果を表示します'></textarea>
+    </div>
+  </section>
+</main>
+<div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-nav">
+      <button class="action" id="modalBackBtn">← 戻る</button>
+      <span id="modalTrail" class="meta"></span>
+      <button class="action" id="modalCloseBtn">閉じる</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+<script>
+const STORAGE_KEY = "history_archive_wiki_v1";
+const META_KEY = "history_archive_wiki_meta_v1";
+
+const DEFAULT_DATA = {
+  people: [],
+  events: []
+};
+
+let state = loadState();
+let lastSavedAt = loadLastSavedAt();
+let activeTab = "timeline";
+let modalHistory = [];
+
+// 読み込んだデータの形を整える（壊れた項目で画面が止まらないように）
+function normalizeData(data) {
+  const isObj = x => x !== null && typeof x === "object" && !Array.isArray(x);
+  const clean = (item, keys) => {
+    const out = { ...item };
+    keys.forEach(k => { out[k] = String(item[k] ?? ""); });
+    return out;
+  };
+  const list = v => (Array.isArray(v) ? v.filter(isObj) : []);
+  return {
+    people: list(data?.people).map(p => {
+      const out = clean(p, ["name", "years", "region", "era", "achievement", "memo"]);
+      out.name = out.name.trim();
+      return out;
+    }),
+    events: list(data?.events).map(ev => {
+      const out = clean(ev, ["title", "region", "era", "summary", "memo"]);
+      out.title = out.title.trim();
+      const year = Number(ev.year ?? 0);
+      out.year = Number.isFinite(year) ? year : 0;
+      if (!Number.isFinite(year)) out.memo = `${out.memo}\n元の年の表記: ${ev.year}`.trim();
+      return out;
+    })
+  };
+}
+
+function loadState() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return structuredClone(DEFAULT_DATA);
+    return normalizeData(JSON.parse(raw));
+  } catch {
+    // 読めないデータは上書きされる前に別の場所へ退避する
+    try {
+      if (raw) localStorage.setItem(STORAGE_KEY + "_broken", raw);
+    } catch {}
+    return structuredClone(DEFAULT_DATA);
+  }
+}
+
+function loadLastSavedAt() {
+  try {
+    const raw = localStorage.getItem(META_KEY);
+    if (!raw) return "";
+    const parsed = JSON.parse(raw);
+    return parsed.savedAt || "";
+  } catch {
+    return "";
+  }
+}
+
+function formatSavedAt(isoStr) {
+  if (!isoStr) return "未記録";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return "未記録";
+  return d.toLocaleString("ja-JP", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit"
+  });
+}
+
+function renderArchiveMeta() {
+  const countEl = document.getElementById("countSummary");
+  const savedEl = document.getElementById("lastSavedText");
+  if (countEl) {
+    countEl.textContent = `人物 ${state.people.length}件 / 出来事 ${state.events.length}件`;
+  }
+  if (savedEl) {
+    savedEl.textContent = `最終保存: ${formatSavedAt(lastSavedAt)}`;
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    lastSavedAt = new Date().toISOString();
+    localStorage.setItem(META_KEY, JSON.stringify({ savedAt: lastSavedAt }));
+  } catch {
+    alert("保存できませんでした。ページを閉じる前に、JSON入出力からバックアップしてください。");
+  }
+  renderArchiveMeta();
+}
+
+function escapeHtml(str = "") {
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function formatCenturyLabel(year) {
+  const y = Number(year);
+  if (!Number.isFinite(y) || y === 0) return "年代未定";
+  if (y > 0) {
+    const century = Math.floor((y - 1) / 100) + 1;
+    const start = (century - 1) * 100 + 1;
+    const end = century * 100;
+    return `${century}世紀（${start}–${end}年）`;
+  }
+  const absY = Math.abs(y);
+  const century = Math.floor((absY - 1) / 100) + 1;
+  const start = century * 100;
+  const end = (century - 1) * 100 + 1;
+  return `紀元前${century}世紀（前${start}–前${end}年）`;
+}
+
+function namePattern(names) {
+  const sorted = [...new Set(names.filter(Boolean))].sort((a, b) => b.length - a.length);
+  if (!sorted.length) return null;
+  return new RegExp("(" + sorted.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "g");
+}
+
+function linkifyPeople(text = "") {
+  const pattern = namePattern(state.people.map(p => p.name));
+  if (!pattern) return escapeHtml(text);
+  // 分割結果の奇数番目が人物名
+  return String(text).split(pattern).map((part, i) => i % 2
+    ? `<button type="button" class="wiki-link" data-person-link="${escapeHtml(part)}">${escapeHtml(part)}</button>`
+    : escapeHtml(part)
+  ).join("");
+}
+
+// 改名したとき、本文中の旧名を置き換える（より長い別の人物名の一部は変えない）
+function renameInTexts(oldName, newName) {
+  const pattern = namePattern([...state.people.map(p => p.name), oldName]);
+  const swap = text => String(text || "").split(pattern)
+    .map((part, i) => (i % 2 && part === oldName ? newName : part)).join("");
+  state.events.forEach(ev => {
+    ev.summary = swap(ev.summary);
+    ev.memo = swap(ev.memo);
+  });
+}
+
+function getFilteredData() {
+  const q = document.getElementById("searchInput").value.trim().toLowerCase();
+  const region = document.getElementById("regionFilter").value;
+  const era = document.getElementById("eraFilter").value;
+  const match = item => {
+    if (region && (item.region || "") !== region) return false;
+    if (era && (item.era || "") !== era) return false;
+    if (!q) return true;
+    return Object.values(item).join("\n").toLowerCase().includes(q);
+  };
+  const events = [...state.events].filter(match).sort((a, b) => (a.year ?? 0) - (b.year ?? 0));
+  const people = [...state.people].filter(match);
+  return { events, people };
+}
+
+function syncFacetFilters() {
+  const regionSel = document.getElementById("regionFilter");
+  const eraSel = document.getElementById("eraFilter");
+  const curRegion = regionSel.value;
+  const curEra = eraSel.value;
+
+  const regions = new Set([
+    ...state.people.map(p => p.region),
+    ...state.events.map(e => e.region)
+  ].filter(Boolean));
+
+  const eras = new Set([
+    ...state.people.map(p => p.era),
+    ...state.events.map(e => e.era)
+  ].filter(Boolean));
+
+  regionSel.innerHTML = '<option value="">すべての地域</option>' +
+    [...regions].map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
+  regionSel.value = [...regions].includes(curRegion) ? curRegion : "";
+
+  eraSel.innerHTML = '<option value="">すべての時代</option>' +
+    [...eras].map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("");
+  eraSel.value = [...eras].includes(curEra) ? curEra : "";
+}
+
+function render() {
+  renderArchiveMeta();
+  syncFacetFilters();
+  const { events, people } = getFilteredData();
+
+  const tl = document.getElementById("timelineList");
+  if (!events.length) {
+    tl.innerHTML = '<div class="panel">該当する出来事がありません。上の「＋ 新しい出来事を追加」またはJSON入出力から登録してください。</div>';
+  } else {
+    const groups = new Map();
+    for (const ev of events) {
+      const label = formatCenturyLabel(ev.year);
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(ev);
+    }
+    tl.innerHTML = [...groups.entries()].map(([label, list]) => `
+      <h2 class="century-heading">${escapeHtml(label)}</h2>
+      ${list.map(ev => `
+        <article class="event-card">
+          <div class="meta">
+            <strong>${escapeHtml(String(ev.year ?? ""))}年</strong>
+            <span class="badge">${escapeHtml(ev.region || "未分類")}</span>
+            ${ev.era ? `<span class="badge">${escapeHtml(ev.era)}</span>` : ""}
+          </div>
+          <div class="card-title">${escapeHtml(ev.title)}</div>
+          <div>${linkifyPeople(ev.summary)}</div>
+        </article>
+      `).join("")}
+    `).join("");
+    tl.querySelectorAll(".event-card").forEach((el, i) => {
+      el.addEventListener("click", e => {
+        if (e.target.closest("[data-person-link]")) return;
+        openModal({ type: "event", data: events[i] }, true);
+      });
+    });
+  }
+
+  const pv = document.getElementById("peopleList");
+  if (!people.length) {
+    pv.innerHTML = '<div class="panel">該当する人物がいません。上の「＋ 新しい人物を追加」またはJSON入出力から登録してください。</div>';
+  } else {
+    pv.innerHTML = `<div class="people-grid">${people.map((p, i) => `
+      <article class="person-card" data-idx="${i}">
+        <div class="meta">
+          <span>${escapeHtml(p.years || "")}</span>
+          <span class="badge">${escapeHtml(p.region || "未分類")}</span>
+          ${p.era ? `<span class="badge">${escapeHtml(p.era)}</span>` : ""}
+        </div>
+        <div class="card-title">${escapeHtml(p.name)}</div>
+        <div>${escapeHtml(p.achievement || "")}</div>
+      </article>
+    `).join("")}</div>`;
+    pv.querySelectorAll(".person-card").forEach((el, i) => {
+      el.addEventListener("click", () => openModal({ type: "person", data: people[i] }, true));
+    });
+  }
+
+  document.querySelectorAll("main [data-person-link]").forEach(btn => {
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      const target = state.people.find(p => p.name === btn.dataset.personLink);
+      if (target) openModal({ type: "person", data: target }, true);
+    });
+  });
+}
+function openModal(entry, resetHistory) {
+  if (resetHistory) modalHistory = [entry];
+  else modalHistory.push(entry);
+  renderModal();
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function removeCurrentEntry() {
+  const cur = modalHistory[modalHistory.length - 1];
+  if (!cur) return;
+
+  if (cur.type === "event") {
+    const idx = state.events.indexOf(cur.data);
+    const label = cur.data.title || "この出来事";
+    if (!confirm(`出来事「${label}」を削除しますか？`)) return;
+    if (idx >= 0) state.events.splice(idx, 1);
+    else {
+      state.events = state.events.filter(
+        ev => !(ev.title === cur.data.title && Number(ev.year) === Number(cur.data.year))
+      );
+    }
+  } else {
+    const idx = state.people.indexOf(cur.data);
+    const label = cur.data.name || "この人物";
+    if (!confirm(`人物「${label}」を削除しますか？`)) return;
+    if (idx >= 0) state.people.splice(idx, 1);
+    else {
+      state.people = state.people.filter(p => p.name !== cur.data.name);
+    }
+  }
+
+  saveState();
+  render();
+
+  modalHistory.pop();
+  if (modalHistory.length === 0) {
+    document.getElementById("modalBackdrop").classList.remove("open");
+  } else {
+    renderModal();
+  }
+}
+
+function renderModal() {
+  const cur = modalHistory[modalHistory.length - 1];
+  const body = document.getElementById("modalBody");
+  const backBtn = document.getElementById("modalBackBtn");
+  backBtn.disabled = modalHistory.length <= 1;
+  document.getElementById("modalTrail").textContent = `履歴: ${modalHistory.length}`;
+  if (!cur) return;
+
+  if (cur.type === "event") {
+    const ev = cur.data;
+    if (cur.editing) {
+      body.innerHTML = `
+        <h2 style="margin:0 0 8px;">出来事を編集</h2>
+        <form class="edit-form" id="modalEditForm">
+          <label>年（数値）<input type="number" name="year" value="${escapeHtml(String(ev.year ?? ""))}" required></label>
+          <label>タイトル<input type="text" name="title" value="${escapeHtml(ev.title || "")}" required></label>
+          <label>地域<input type="text" name="region" list="regionCandidates" value="${escapeHtml(ev.region || "")}"></label>
+          <label>時代<input type="text" name="era" list="eraCandidates" value="${escapeHtml(ev.era || "")}"></label>
+          <label>要約<textarea name="summary">${escapeHtml(ev.summary || "")}</textarea></label>
+          <label>メモ<textarea name="memo">${escapeHtml(ev.memo || "")}</textarea></label>
+          <div class="btn-row" style="margin-top:6px;">
+            <button type="submit" class="action primary">保存</button>
+            <button type="button" class="action" id="cancelEditBtn">キャンセル</button>
+          </div>
+        </form>
+      `;
+      document.getElementById("cancelEditBtn").addEventListener("click", () => {
+        cur.editing = false;
+        renderModal();
+      });
+      document.getElementById("modalEditForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        const nextYear = Number(fd.get("year"));
+        const nextTitle = String(fd.get("title") || "").trim() || ev.title;
+        if (state.events.some(o => o !== ev && o.year === nextYear && o.title === nextTitle)) {
+          alert("同じ年・タイトルの出来事がすでにあります。");
+          return;
+        }
+        ev.year = Number.isFinite(nextYear) ? nextYear : ev.year;
+        ev.title = nextTitle;
+        ev.region = String(fd.get("region") || "").trim();
+        ev.era = String(fd.get("era") || "").trim();
+        ev.summary = String(fd.get("summary") || "");
+        ev.memo = String(fd.get("memo") || "");
+        cur.editing = false;
+        saveState();
+        render();
+        renderModal();
+      });
+      return;
+    }
+
+    body.innerHTML = `
+      <div class="meta">
+        <strong>${escapeHtml(String(ev.year ?? ""))}年</strong>
+        <span class="badge">${escapeHtml(ev.region || "未分類")}</span>
+        ${ev.era ? `<span class="badge">${escapeHtml(ev.era)}</span>` : ""}
+        <div class="btn-row" style="margin-left:auto;">
+          <button type="button" class="action" id="startEditBtn">編集</button>
+          <button type="button" class="action danger" id="deleteEntryBtn">削除</button>
+        </div>
+      </div>
+      <h2 style="margin:6px 0 10px;">${escapeHtml(ev.title)}</h2>
+      <p>${linkifyPeople(ev.summary || "")}</p>
+      ${ev.memo ? `<div class="panel"><div class="panel-title">メモ</div><div>${linkifyPeople(ev.memo)}</div></div>` : ""}
+    `;
+  } else {
+    const p = cur.data;
+    const prevName = p.name;
+    if (cur.editing) {
+      body.innerHTML = `
+        <h2 style="margin:0 0 8px;">人物を編集</h2>
+        <form class="edit-form" id="modalEditForm">
+          <label>名前<input type="text" name="name" value="${escapeHtml(p.name || "")}" required></label>
+          <label>生没年<input type="text" name="years" value="${escapeHtml(p.years || "")}"></label>
+          <label>地域<input type="text" name="region" list="regionCandidates" value="${escapeHtml(p.region || "")}"></label>
+          <label>時代<input type="text" name="era" list="eraCandidates" value="${escapeHtml(p.era || "")}"></label>
+          <label>実績・要約<textarea name="achievement">${escapeHtml(p.achievement || "")}</textarea></label>
+          <label>メモ<textarea name="memo">${escapeHtml(p.memo || "")}</textarea></label>
+          <div class="btn-row" style="margin-top:6px;">
+            <button type="submit" class="action primary">保存</button>
+            <button type="button" class="action" id="cancelEditBtn">キャンセル</button>
+          </div>
+        </form>
+      `;
+      document.getElementById("cancelEditBtn").addEventListener("click", () => {
+        cur.editing = false;
+        renderModal();
+      });
+      document.getElementById("modalEditForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        const nextName = String(fd.get("name") || "").trim() || prevName;
+        if (state.people.some(o => o !== p && o.name === nextName)) {
+          alert("同名の人物がすでに登録されています。");
+          return;
+        }
+        if (prevName && nextName !== prevName &&
+            confirm(`出来事の本文にある「${prevName}」も「${nextName}」に置き換えますか？`)) {
+          renameInTexts(prevName, nextName);
+        }
+        p.name = nextName;
+        p.years = String(fd.get("years") || "").trim();
+        p.region = String(fd.get("region") || "").trim();
+        p.era = String(fd.get("era") || "").trim();
+        p.achievement = String(fd.get("achievement") || "");
+        p.memo = String(fd.get("memo") || "");
+        cur.editing = false;
+        saveState();
+        render();
+        renderModal();
+      });
+      return;
+    }
+
+    const related = state.events.filter(ev => `${ev.summary || ""} ${ev.memo || ""}`.includes(p.name));
+    body.innerHTML = `
+      <div class="meta">
+        <span>${escapeHtml(p.years || "")}</span>
+        <span class="badge">${escapeHtml(p.region || "未分類")}</span>
+        ${p.era ? `<span class="badge">${escapeHtml(p.era)}</span>` : ""}
+        <div class="btn-row" style="margin-left:auto;">
+          <button type="button" class="action" id="startEditBtn">編集</button>
+          <button type="button" class="action danger" id="deleteEntryBtn">削除</button>
+        </div>
+      </div>
+      <h2 style="margin:6px 0 10px;">${escapeHtml(p.name)}</h2>
+      <p>${escapeHtml(p.achievement || "")}</p>
+      ${p.memo ? `<div class="panel"><div class="panel-title">メモ</div><div>${escapeHtml(p.memo)}</div></div>` : ""}
+      <div class="panel-title" style="margin-top:14px;">関連する出来事</div>
+      <div class="related-list">${related.length
+        ? related.map((ev, i) => `<button type="button" class="action" data-rel-index="${i}">${escapeHtml(String(ev.year ?? ""))}年：${escapeHtml(ev.title)}</button>`).join("")
+        : '<span class="meta">なし</span>'}</div>
+    `;
+    body.querySelectorAll("[data-rel-index]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const ev = related[Number(btn.dataset.relIndex)];
+        if (ev) openModal({ type: "event", data: ev }, false);
+      });
+    });
+  }
+
+  document.getElementById("startEditBtn")?.addEventListener("click", () => {
+    cur.editing = true;
+    renderModal();
+  });
+  document.getElementById("deleteEntryBtn")?.addEventListener("click", removeCurrentEntry);
+
+  body.querySelectorAll("[data-person-link]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = state.people.find(p => p.name === btn.dataset.personLink);
+      if (target) openModal({ type: "person", data: target }, false);
+    });
+  });
+}
+function exportJsonString() {
+  return JSON.stringify(state, null, 2);
+}
+
+function setStatus(msg) {
+  document.getElementById("ioStatus").textContent = msg;
+}
+
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    activeTab = btn.dataset.tab;
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+    document.getElementById("view-timeline").style.display = activeTab === "timeline" ? "" : "none";
+    document.getElementById("view-people").style.display = activeTab === "people" ? "" : "none";
+    document.getElementById("view-io").style.display = activeTab === "io" ? "" : "none";
+  });
+});
+
+document.getElementById("searchInput").addEventListener("input", render);
+document.getElementById("regionFilter").addEventListener("change", render);
+document.getElementById("eraFilter").addEventListener("change", render);
+
+document.getElementById("addEventForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const fd = new FormData(form);
+  const year = Number(fd.get("year"));
+  const title = String(fd.get("title") || "").trim();
+  if (!Number.isFinite(year) || !title) return;
+
+  const exists = state.events.some(
+    ev => Number(ev.year) === year && (ev.title || "").trim() === title
+  );
+  const statusEl = document.getElementById("addEventStatus");
+  if (exists) {
+    statusEl.textContent = "同じ年・タイトルの出来事がすでにあります。";
+    return;
+  }
+
+  state.events.push({
+    year,
+    title,
+    region: String(fd.get("region") || "").trim() || "未分類",
+    era: String(fd.get("era") || "").trim(),
+    summary: String(fd.get("summary") || ""),
+    memo: String(fd.get("memo") || "")
+  });
+  saveState();
+  render();
+  form.reset();
+  statusEl.textContent = `「${title}」を追加しました。`;
+});
+
+document.getElementById("addPersonForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const fd = new FormData(form);
+  const name = String(fd.get("name") || "").trim();
+  if (!name) return;
+
+  const exists = state.people.some(p => (p.name || "").trim() === name);
+  const statusEl = document.getElementById("addPersonStatus");
+  if (exists) {
+    statusEl.textContent = "同名の人物がすでに登録されています。";
+    return;
+  }
+
+  state.people.push({
+    name,
+    years: String(fd.get("years") || "").trim(),
+    region: String(fd.get("region") || "").trim() || "未分類",
+    era: String(fd.get("era") || "").trim(),
+    achievement: String(fd.get("achievement") || ""),
+    memo: String(fd.get("memo") || "")
+  });
+  saveState();
+  render();
+  form.reset();
+  statusEl.textContent = `「${name}」を追加しました。`;
+});
+
+document.getElementById("downloadJsonBtn").addEventListener("click", () => {
+  const now = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const blob = new Blob([exportJsonString()], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `history_archive_backup_${date}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  setStatus(`history_archive_backup_${date}.json のダウンロードを実行しました。`);
+});
+
+document.getElementById("importFileBtn").addEventListener("click", () => {
+  document.getElementById("importFileInput").click();
+});
+
+document.getElementById("importFileInput").addEventListener("change", async e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    document.getElementById("jsonBox").value = text;
+    const inc = parseImportJson(text);
+    setStatus(`「${file.name}」を読み込みました（人物 ${inc.people.length} / 出来事 ${inc.events.length}）。下の「既存データに追加」または「丸ごと入れ替え」を押してください。`);
+  } catch {
+    setStatus("JSONファイルの読み込みに失敗しました。形式を確認してください。");
+  } finally {
+    e.target.value = "";
+  }
+});
+
+document.getElementById("copyJsonBtn").addEventListener("click", async () => {
+  const text = exportJsonString();
+  document.getElementById("jsonBox").value = text;
+  try {
+    await navigator.clipboard.writeText(text);
+    setStatus("JSONをクリップボードに一括コピーしました。");
+  } catch {
+    setStatus("テキスト欄に表示しました。手動で全選択コピーしてください。");
+  }
+});
+
+document.getElementById("showExportBtn").addEventListener("click", () => {
+  document.getElementById("jsonBox").value = exportJsonString();
+  setStatus("現在のJSONデータを表示しました。");
+});
+
+document.getElementById("clearJsonBtn").addEventListener("click", () => {
+  document.getElementById("jsonBox").value = "";
+  setStatus("入力欄をクリアしました。");
+});
+
+function parseImportJson(raw) {
+  const parsed = JSON.parse(raw);
+  const data = Array.isArray(parsed) ? { people: parsed } : parsed;
+  if (!Array.isArray(data?.people) && !Array.isArray(data?.events)) {
+    throw new Error("people も events もありません");
+  }
+  return normalizeData(data);
+}
+
+document.getElementById("mergeJsonBtn").addEventListener("click", () => {
+  try {
+    const inc = parseImportJson(document.getElementById("jsonBox").value);
+    const existingPeople = new Set(
+      state.people.map(p => (p.name || "").trim()).filter(Boolean)
+    );
+    const existingEvents = new Set(
+      state.events.map(ev => `${ev.year ?? ""}__${(ev.title || "").trim()}`)
+    );
+
+    let addedPeople = 0;
+    let skippedPeople = 0;
+    for (const p of inc.people) {
+      const key = (p.name || "").trim();
+      if (!key || existingPeople.has(key)) {
+        skippedPeople++;
+        continue;
+      }
+      existingPeople.add(key);
+      state.people.push(p);
+      addedPeople++;
+    }
+
+    let addedEvents = 0;
+    let skippedEvents = 0;
+    for (const ev of inc.events) {
+      const key = `${ev.year ?? ""}__${(ev.title || "").trim()}`;
+      if (!ev.title || existingEvents.has(key)) {
+        skippedEvents++;
+        continue;
+      }
+      existingEvents.add(key);
+      state.events.push(ev);
+      addedEvents++;
+    }
+
+    saveState();
+    render();
+    setStatus(
+      `追加完了（人物+${addedPeople}・重複スキップ${skippedPeople} / 出来事+${addedEvents}・重複スキップ${skippedEvents}）。`
+    );
+  } catch {
+    setStatus("JSONの形式が正しくありません。");
+  }
+});
+
+document.getElementById("replaceJsonBtn").addEventListener("click", () => {
+  try {
+    const inc = parseImportJson(document.getElementById("jsonBox").value);
+    const message = `現在の 人物${state.people.length}件・出来事${state.events.length}件 を、` +
+      `人物${inc.people.length}件・出来事${inc.events.length}件 に置き換えます。よろしいですか？`;
+    if (!confirm(message)) return;
+    state = inc;
+    saveState();
+    render();
+    setStatus("データを丸ごと入れ替えました。");
+  } catch {
+    setStatus("JSONの形式が正しくありません。");
+  }
+});
+
+document.getElementById("resetSampleBtn").addEventListener("click", () => {
+  if (!confirm("現在のデータを空の状態に戻しますか？")) return;
+  state = structuredClone(DEFAULT_DATA);
+  saveState();
+  render();
+  setStatus("空の状態に戻しました。");
+});
+
+document.getElementById("modalBackBtn").addEventListener("click", () => {
+  if (modalHistory.length > 1) {
+    modalHistory.pop();
+    renderModal();
+  }
+});
+document.getElementById("modalCloseBtn").addEventListener("click", () => {
+  document.getElementById("modalBackdrop").classList.remove("open");
+});
+document.getElementById("modalBackdrop").addEventListener("click", e => {
+  if (e.target.id === "modalBackdrop") e.currentTarget.classList.remove("open");
+});
+
+render();
+</script>
+</body>
+</html>
